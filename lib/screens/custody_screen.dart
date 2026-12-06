@@ -765,51 +765,68 @@ Future<String?> _showNameDialog(
   BuildContext context, {
   required String title,
   String initialValue = '',
-}) async {
-  final controller = TextEditingController(text: initialValue);
-  final formKey = GlobalKey<FormState>();
-  try {
-    return await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            maxLength: 80,
-            decoration: const InputDecoration(
-              labelText: 'Nama pemilik uang',
-              hintText: 'Contoh: Budi',
-            ),
-            validator: (value) =>
-                (value ?? '').trim().isEmpty ? 'Nama wajib diisi.' : null,
-            onFieldSubmitted: (_) {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(context, controller.text.trim());
-              }
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(context, controller.text.trim());
-              }
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
-      ),
-    );
-  } finally {
-    controller.dispose();
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _NameDialog(title: title, initialValue: initialValue),
+);
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.title, required this.initialValue});
+
+  final String title;
+  final String initialValue;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _name;
+
+  @override
+  void initState() {
+    super.initState();
+    _name = TextEditingController(text: widget.initialValue);
   }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
+    Navigator.pop(context, _name.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: Form(
+      key: _formKey,
+      child: TextFormField(
+        controller: _name,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        maxLength: 80,
+        decoration: const InputDecoration(
+          labelText: 'Nama pemilik uang',
+          hintText: 'Contoh: Budi',
+        ),
+        validator: (value) =>
+            (value ?? '').trim().isEmpty ? 'Nama wajib diisi.' : null,
+        onFieldSubmitted: (_) => _submit(),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Batal'),
+      ),
+      FilledButton(onPressed: _submit, child: const Text('Simpan')),
+    ],
+  );
 }

@@ -60,6 +60,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Belum ada uang titipan'), findsOneWidget);
     expect(find.textContaining('tidak masuk ke saldo'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Tambah nama'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Budi');
+    await tester.tap(find.widgetWithText(FilledButton, 'Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Budi'), findsOneWidget);
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
