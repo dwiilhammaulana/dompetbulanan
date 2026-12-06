@@ -1,73 +1,53 @@
 # Dompet Bulanan
 
-Aplikasi pencatat arus keuangan pribadi berbasis Flutter dengan database SQLite lokal. Aplikasi dapat digunakan langsung tanpa login, akun, server, atau koneksi internet.
+Aplikasi pencatat arus keuangan pribadi berbasis Flutter, Supabase, dan login Google native. Data setiap akun disinkronkan melalui cloud dan dilindungi Row Level Security.
 
 ## Fitur
 
 - Pemasukan dan pengeluaran dengan kategori serta catatan.
-- Antarmuka gelap dengan navigasi cepat dan tombol tambah transaksi di tengah.
-- Input nominal melalui keypad khusus dengan pilihan nominal cepat.
-- Riwayat transaksi yang dikelompokkan per tanggal, lengkap dengan total harian.
-- Saldo berjalan dari saldo awal + pemasukan - pengeluaran.
-- Batas pengeluaran per siklus dan indikator sisa atau kelebihan.
-- Siklus gajian berulang otomatis, misalnya tanggal 25 sampai 24 bulan berikutnya.
-- Laporan per siklus, bulan, tahun, dan rentang tanggal kustom.
-- Diagram donat pengeluaran per kategori.
-- Grafik pengeluaran siklus ini dibandingkan siklus sebelumnya.
-- Grafik pemasukan vs pengeluaran bulanan.
+- Edit nominal, jenis, kategori, catatan, dan tanggal transaksi.
+- Riwayat transaksi yang dikelompokkan per tanggal.
+- Saldo awal dan batas pengeluaran dengan siklus gajian fleksibel.
+- Laporan siklus, bulanan, tahunan, dan rentang tanggal khusus.
+- Diagram kategori serta grafik perbandingan antarperiode.
 - Kategori buatan sendiri dengan pilihan ikon dan warna.
-- Database SQLite yang tersimpan di perangkat.
+- Login Google native tanpa membuka Chrome.
+- **Uang Titipan** untuk mencatat uang milik orang lain secara terpisah:
+  - daftar nama pemilik;
+  - saldo masing-masing pemilik;
+  - histori uang masuk dan keluar;
+  - edit atau hapus catatan;
+  - tidak pernah masuk ke transaksi, saldo, anggaran, atau laporan pribadi.
+
+## Menyiapkan Supabase
+
+Ikuti [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md). Untuk proyek Supabase baru, jalankan seluruh isi:
+
+```text
+supabase/schema.sql
+```
+
+Jika skema utama sudah pernah dipasang, aktifkan fitur Uang Titipan dengan menjalankan:
+
+```text
+supabase/custody_money.sql
+```
 
 ## Menjalankan aplikasi
 
-```sh
+```powershell
 flutter pub get
-flutter devices
-flutter run -d ID_PERANGKAT_ANDROID
+flutter run --dart-define=SUPABASE_URL=https://PROJECT_ID.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx --dart-define=GOOGLE_WEB_CLIENT_ID=CLIENT_ID_WEB.apps.googleusercontent.com
 ```
 
-Aplikasi langsung membuka halaman utama. Tidak ada halaman pendaftaran atau login.
+## Membuat APK ringan
 
-Target utama proyek ini adalah Android. Jalankan pada ponsel Android atau emulator, bukan Chrome, karena database `sqflite` berada di penyimpanan aplikasi perangkat.
-
-## Membuat APK
-
-```sh
-flutter build apk --release
+```powershell
+flutter build apk --release --split-per-abi
 ```
 
-APK akan dibuat di:
+APK akan tersedia di `build/app/outputs/flutter-apk/`. Gunakan varian `arm64-v8a` untuk mayoritas ponsel Android modern.
 
-```text
-build/app/outputs/flutter-apk/app-release.apk
-```
+## Pemisahan data
 
-## Penyimpanan SQLite
-
-Database bernama `dompet_bulanan.db` dibuat otomatis saat aplikasi pertama kali dijalankan. Tabel yang digunakan:
-
-- `wallets`: saldo awal, batas pengeluaran, mata uang, dan tanggal awal siklus.
-- `categories`: kategori pemasukan atau pengeluaran, ikon, dan warna.
-- `transactions`: jumlah, jenis, tanggal, kategori, dompet, serta catatan.
-
-Skema, indeks, dompet awal, dan kategori bawaan dibuat otomatis oleh [`lib/repositories/sqlite_finance_repository.dart`](lib/repositories/sqlite_finance_repository.dart).
-
-## Privasi dan batasan
-
-- Seluruh data berada di penyimpanan internal aplikasi.
-- Data tidak dikirim ke Supabase, Firebase, atau layanan cloud lainnya.
-- Aplikasi tetap berfungsi tanpa internet.
-- Menghapus aplikasi akan ikut menghapus database lokal.
-- Data belum otomatis tersinkron ke perangkat lain.
-
-Untuk penggunaan jangka panjang, fitur berikut yang paling penting ditambahkan selanjutnya adalah ekspor dan impor backup database, pengunci PIN atau biometrik, serta pengingat transaksi rutin.
-
-## Cara kerja siklus gajian
-
-Pengguna cukup menentukan tanggal awal. Aplikasi menghitung akhir periode sebagai satu hari sebelum siklus berikutnya:
-
-- Awal tanggal 1 → tanggal 1 sampai akhir bulan.
-- Awal tanggal 25 → tanggal 25 sampai tanggal 24 bulan berikutnya.
-- Awal tanggal 31 → otomatis memakai hari terakhir pada bulan yang tidak mempunyai tanggal 31.
-
-Aturan tersebut tersimpan di SQLite sehingga tidak perlu diatur ulang setiap bulan. Rentang tanggal khusus tetap tersedia pada halaman Laporan.
+Keuangan pribadi memakai tabel `wallets`, `categories`, dan `transactions`. Uang titipan memakai tabel `custody_accounts` dan `custody_entries`. Kedua modul memiliki model, repository, controller, dan tampilan terpisah sehingga histori titipan tidak ikut dalam perhitungan keuangan pribadi.

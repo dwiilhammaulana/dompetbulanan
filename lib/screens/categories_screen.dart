@@ -165,7 +165,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     BuildContext context,
     FinanceCategory category,
   ) async {
-    final shouldDelete = await showModalBottomSheet<bool>(
+    final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.surface,
       showDragHandle: true,
@@ -200,8 +200,17 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.pop(context, 'edit'),
+                  icon: const Icon(Icons.edit_rounded),
+                  label: const Text('Edit kategori'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () => Navigator.pop(context, true),
+                  onPressed: () => Navigator.pop(context, 'delete'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.expense,
                   ),
@@ -214,7 +223,20 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
         ),
       ),
     );
-    if (shouldDelete != true || !context.mounted) return;
+    if (!context.mounted || action == null) return;
+    if (action == 'edit') {
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => NewCategoryScreen(
+            controller: widget.controller,
+            initialKind: category.kind,
+            category: category,
+          ),
+        ),
+      );
+      return;
+    }
+    if (action != 'delete') return;
     final confirmed = await confirmAction(
       context,
       title: 'Hapus kategori?',
@@ -385,10 +407,12 @@ class NewCategoryScreen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.initialKind,
+    this.category,
   });
 
   final FinanceController controller;
   final TransactionKind initialKind;
+  final FinanceCategory? category;
 
   @override
   State<NewCategoryScreen> createState() => _NewCategoryScreenState();
@@ -405,7 +429,11 @@ class _NewCategoryScreenState extends State<NewCategoryScreen> {
   @override
   void initState() {
     super.initState();
-    _kind = widget.initialKind;
+    final category = widget.category;
+    _kind = category?.kind ?? widget.initialKind;
+    _iconKey = category?.iconKey ?? 'heart';
+    _colorHex = category?.colorHex ?? categoryColorOptions.first;
+    _nameController.text = category?.name ?? '';
     _nameController.addListener(_refresh);
   }
 
@@ -437,7 +465,9 @@ class _NewCategoryScreenState extends State<NewCategoryScreen> {
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.arrow_back_rounded, size: 30),
         ),
-        title: const Text('Kategori baru'),
+        title: Text(
+          widget.category == null ? 'Kategori baru' : 'Edit kategori',
+        ),
       ),
       body: Column(
         children: [
@@ -518,16 +548,14 @@ class _NewCategoryScreenState extends State<NewCategoryScreen> {
                           child: _KindChoice(
                             label: 'Pengeluaran',
                             selected: _kind == TransactionKind.expense,
-                            onTap: () =>
-                                setState(() => _kind = TransactionKind.expense),
+                            onTap: () => _changeKind(TransactionKind.expense),
                           ),
                         ),
                         Expanded(
                           child: _KindChoice(
                             label: 'Pemasukan',
                             selected: _kind == TransactionKind.income,
-                            onTap: () =>
-                                setState(() => _kind = TransactionKind.income),
+                            onTap: () => _changeKind(TransactionKind.income),
                           ),
                         ),
                       ],
@@ -601,7 +629,11 @@ class _NewCategoryScreenState extends State<NewCategoryScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Simpan'),
+                      : Text(
+                          widget.category == null
+                              ? 'Simpan'
+                              : 'Simpan perubahan',
+                        ),
                 ),
               ),
             ),
@@ -624,23 +656,62 @@ class _NewCategoryScreenState extends State<NewCategoryScreen> {
     });
   }
 
+  void _changeKind(TransactionKind kind) {
+    final category = widget.category;
+    final alreadyUsed =
+        category != null &&
+        widget.controller.transactions.any(
+          (transaction) => transaction.categoryId == category.id,
+        );
+    if (alreadyUsed && kind != category.kind) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Jenis kategori tidak dapat diubah karena sudah dipakai transaksi.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() => _kind = kind);
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate() || _saving) return;
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _saving = true);
-    final error = await widget.controller.addCategory(
-      name: _nameController.text.trim(),
-      kind: _kind,
-      iconKey: _iconKey,
-      colorHex: _colorHex,
-    );
+    final existing = widget.category;
+    final operation = existing == null
+        ? widget.controller.addCategory(
+            name: _nameController.text.trim(),
+            kind: _kind,
+            iconKey: _iconKey,
+            colorHex: _colorHex,
+          )
+        : widget.controller.updateCategory(
+            category: existing,
+            name: _nameController.text.trim(),
+            kind: _kind,
+            iconKey: _iconKey,
+            colorHex: _colorHex,
+          );
     if (!mounted) return;
-    setState(() => _saving = false);
-    if (error != null) {
-      showResultSnackBar(context, error, '');
-      return;
-    }
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context, true);
+    final error = await operation;
+    messenger.showSnackBar(
+      SnackBar(
+        backgroundColor: error == null
+            ? AppColors.primaryDark
+            : AppColors.expense,
+        content: Text(
+          error ??
+              (existing == null
+                  ? 'Kategori berhasil ditambahkan.'
+                  : 'Kategori berhasil diperbarui.'),
+        ),
+      ),
+    );
   }
 }
 

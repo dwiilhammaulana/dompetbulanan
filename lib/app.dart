@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_theme.dart';
+import 'repositories/custody_repository.dart';
 import 'repositories/finance_repository.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/auth_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/transactions_screen.dart';
@@ -12,9 +15,16 @@ import 'state/finance_controller.dart';
 import 'widgets/add_transaction_sheet.dart';
 
 class DompetBulananApp extends StatelessWidget {
-  const DompetBulananApp({super.key, required this.repository});
+  const DompetBulananApp({
+    super.key,
+    required this.repository,
+    required this.custodyRepository,
+    this.auth,
+  });
 
   final FinanceRepository repository;
+  final CustodyRepository custodyRepository;
+  final GoTrueClient? auth;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -28,14 +38,33 @@ class DompetBulananApp extends StatelessWidget {
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
     ],
-    home: FinanceShell(repository: repository),
+    home: auth == null
+        ? FinanceShell(
+            repository: repository,
+            custodyRepository: custodyRepository,
+          )
+        : AuthGate(
+            auth: auth!,
+            signedInBuilder: (_) => FinanceShell(
+              repository: repository,
+              custodyRepository: custodyRepository,
+              auth: auth,
+            ),
+          ),
   );
 }
 
 class FinanceShell extends StatefulWidget {
-  const FinanceShell({super.key, required this.repository});
+  const FinanceShell({
+    super.key,
+    required this.repository,
+    required this.custodyRepository,
+    this.auth,
+  });
 
   final FinanceRepository repository;
+  final CustodyRepository custodyRepository;
+  final GoTrueClient? auth;
 
   @override
   State<FinanceShell> createState() => _FinanceShellState();
@@ -136,6 +165,8 @@ class _FinanceShellState extends State<FinanceShell> {
           key: const PageStorageKey('transaksi'),
           controller: _controller,
           onAddTransaction: _openAddTransaction,
+          onEditTransaction: (transaction) =>
+              showEditTransactionPage(context, _controller, transaction),
           onSeeReports: () => _selectPage(2),
         ),
         ReportsScreen(
@@ -145,6 +176,8 @@ class _FinanceShellState extends State<FinanceShell> {
         SettingsScreen(
           key: const PageStorageKey('akun'),
           controller: _controller,
+          custodyRepository: widget.custodyRepository,
+          onSignOut: widget.auth?.signOut,
         ),
       ];
 
@@ -154,19 +187,10 @@ class _FinanceShellState extends State<FinanceShell> {
           bottom: false,
           child: IndexedStack(index: _selectedIndex, children: pages),
         ),
-        floatingActionButton: SizedBox(
-          width: 68,
-          height: 68,
-          child: FloatingActionButton(
-            onPressed: _openAddTransaction,
-            tooltip: 'Tambah transaksi',
-            child: const Icon(Icons.add_rounded, size: 36),
-          ),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
         bottomNavigationBar: _FinanceBottomBar(
           selectedIndex: _selectedIndex,
           onSelected: _selectPage,
+          onAddTransaction: _openAddTransaction,
         ),
       );
     },
@@ -177,14 +201,17 @@ class _FinanceBottomBar extends StatelessWidget {
   const _FinanceBottomBar({
     required this.selectedIndex,
     required this.onSelected,
+    required this.onAddTransaction,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final VoidCallback onAddTransaction;
 
   @override
   Widget build(BuildContext context) => BottomAppBar(
-    height: 80,
+    key: const Key('finance-bottom-bar'),
+    height: 56,
     padding: const EdgeInsets.symmetric(horizontal: 3),
     color: AppColors.nav,
     surfaceTintColor: Colors.transparent,
@@ -209,7 +236,10 @@ class _FinanceBottomBar extends StatelessWidget {
             onTap: () => onSelected(1),
           ),
         ),
-        const SizedBox(width: 70),
+        SizedBox(
+          width: 62,
+          child: _AddTransactionButton(onTap: onAddTransaction),
+        ),
         Expanded(
           child: _BottomItem(
             icon: Icons.stacked_bar_chart_outlined,
@@ -229,6 +259,37 @@ class _FinanceBottomBar extends StatelessWidget {
           ),
         ),
       ],
+    ),
+  );
+}
+
+class _AddTransactionButton extends StatelessWidget {
+  const _AddTransactionButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Tambah transaksi',
+    child: Tooltip(
+      message: 'Tambah transaksi',
+      child: Center(
+        child: Material(
+          color: AppColors.primary,
+          elevation: 2,
+          shadowColor: Colors.black54,
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: const SizedBox.square(
+              dimension: 50,
+              child: Icon(Icons.add_rounded, size: 30, color: Colors.white),
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

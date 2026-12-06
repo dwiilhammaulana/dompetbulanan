@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 
 import '../core/app_theme.dart';
+import '../core/formatters.dart';
 import '../models/finance_models.dart';
 import '../state/finance_controller.dart';
 import 'common.dart';
@@ -10,33 +10,49 @@ import 'common.dart';
 Future<void> showAddTransactionSheet(
   BuildContext context,
   FinanceController controller,
-) => Navigator.of(context).push<void>(
-  PageRouteBuilder(
-    transitionDuration: const Duration(milliseconds: 230),
-    reverseTransitionDuration: const Duration(milliseconds: 190),
-    pageBuilder: (context, animation, secondaryAnimation) =>
-        AddTransactionSheet(controller: controller),
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-      return SlideTransition(
-        position: Tween(
-          begin: const Offset(0, 0.055),
-          end: Offset.zero,
-        ).animate(curved),
-        child: FadeTransition(opacity: curved, child: child),
-      );
-    },
-  ),
+) => Navigator.of(context).push<void>(_transactionRoute(controller));
+
+Future<void> showEditTransactionPage(
+  BuildContext context,
+  FinanceController controller,
+  FinanceTransaction transaction,
+) => Navigator.of(
+  context,
+).push<void>(_transactionRoute(controller, transaction: transaction));
+
+PageRouteBuilder<void> _transactionRoute(
+  FinanceController controller, {
+  FinanceTransaction? transaction,
+}) => PageRouteBuilder<void>(
+  transitionDuration: const Duration(milliseconds: 230),
+  reverseTransitionDuration: const Duration(milliseconds: 190),
+  pageBuilder: (context, animation, secondaryAnimation) =>
+      AddTransactionSheet(controller: controller, transaction: transaction),
+  transitionsBuilder: (context, animation, secondaryAnimation, child) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return SlideTransition(
+      position: Tween(
+        begin: const Offset(0, 0.055),
+        end: Offset.zero,
+      ).animate(curved),
+      child: FadeTransition(opacity: curved, child: child),
+    );
+  },
 );
 
 class AddTransactionSheet extends StatefulWidget {
-  const AddTransactionSheet({super.key, required this.controller});
+  const AddTransactionSheet({
+    super.key,
+    required this.controller,
+    this.transaction,
+  });
 
   final FinanceController controller;
+  final FinanceTransaction? transaction;
 
   @override
   State<AddTransactionSheet> createState() => _AddTransactionSheetState();
@@ -52,8 +68,21 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
   int get _amount => int.tryParse(_amountDigits) ?? 0;
 
-  String get _amountLabel =>
-      NumberFormat.decimalPattern('id_ID').format(_amount);
+  String get _amountLabel => formatDecimal(_amount);
+
+  bool get _editing => widget.transaction != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final transaction = widget.transaction;
+    if (transaction == null) return;
+    _kind = transaction.kind;
+    _category = widget.controller.categoryById(transaction.categoryId);
+    _date = transaction.date;
+    _amountDigits = transaction.amount.round().toString();
+    _noteController.text = transaction.note;
+  }
 
   @override
   void dispose() {
@@ -215,23 +244,39 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
     HapticFeedback.mediumImpact();
     setState(() => _saving = true);
-    final error = await widget.controller.addTransaction(
-      kind: _kind,
-      amount: _amount.toDouble(),
-      date: _date,
-      category: _category!,
-      note: _noteController.text.trim(),
-    );
+    final existing = widget.transaction;
+    final operation = existing == null
+        ? widget.controller.addTransaction(
+            kind: _kind,
+            amount: _amount.toDouble(),
+            date: _date,
+            category: _category!,
+            note: _noteController.text.trim(),
+          )
+        : widget.controller.updateTransaction(
+            transaction: existing,
+            kind: _kind,
+            amount: _amount.toDouble(),
+            date: _date,
+            category: _category!,
+            note: _noteController.text.trim(),
+          );
     if (!mounted) return;
-    setState(() => _saving = false);
-    if (error != null) {
-      showResultSnackBar(context, error, '');
-      return;
-    }
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
+    final error = await operation;
     messenger.showSnackBar(
-      SnackBar(content: Text('${_kind.label} berhasil dicatat.')),
+      SnackBar(
+        backgroundColor: error == null
+            ? AppColors.primaryDark
+            : AppColors.expense,
+        content: Text(
+          error ??
+              (_editing
+                  ? 'Transaksi berhasil diperbarui.'
+                  : '${_kind.label} berhasil dicatat.'),
+        ),
+      ),
     );
   }
 
@@ -272,7 +317,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Tambah transaksi',
+                      _editing ? 'Edit transaksi' : 'Tambah transaksi',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.headlineSmall,
@@ -429,10 +474,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                                     borderRadius: BorderRadius.circular(18),
                                   ),
                                   child: Text(
-                                    DateFormat(
-                                      'EEEE, d/M/yyyy',
-                                      'id_ID',
-                                    ).format(_date),
+                                    formatTransactionDate(_date),
                                     textAlign: TextAlign.center,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -729,7 +771,7 @@ class _QuickAmounts extends StatelessWidget {
         for (final value in const [10000, 20000, 25000, 50000, 100000]) ...[
           ActionChip(
             onPressed: () => onSelect(value),
-            label: Text(NumberFormat.decimalPattern('id_ID').format(value)),
+            label: Text(formatDecimal(value)),
           ),
           const SizedBox(width: 8),
         ],

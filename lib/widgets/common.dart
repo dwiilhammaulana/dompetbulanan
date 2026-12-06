@@ -8,7 +8,7 @@ class PageFrame extends StatelessWidget {
   const PageFrame({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 112),
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 0),
   });
 
   final Widget child;

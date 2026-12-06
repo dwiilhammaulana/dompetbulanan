@@ -9,6 +9,7 @@ import '../models/finance_models.dart';
 import '../state/finance_controller.dart';
 import '../widgets/common.dart';
 import '../widgets/finance_charts.dart';
+import 'category_report_screen.dart';
 
 enum _ReportPreset { cycle, month, year, custom }
 
@@ -25,6 +26,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   _ReportPreset _preset = _ReportPreset.cycle;
   DateTime _cursor = DateTime.now();
   FinancePeriod? _customPeriod;
+  bool _showCategoryReport = false;
+  TransactionKind _categoryReportKind = TransactionKind.expense;
 
   FinancePeriod get _period => switch (_preset) {
     _ReportPreset.cycle => FinancePeriod.cycleContaining(
@@ -62,6 +65,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final period = _period;
+    if (_showCategoryReport) {
+      return CategoryReportScreen(
+        controller: widget.controller,
+        period: period,
+        initialKind: _categoryReportKind,
+        onBack: () => setState(() => _showCategoryReport = false),
+      );
+    }
     final summary = widget.controller.summaryFor(period);
     final previousPeriod = _previousComparablePeriod;
     final previousSummary = widget.controller.summaryFor(previousPeriod);
@@ -143,6 +154,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           label: 'Pemasukan',
                           value: summary.income,
                           color: AppColors.income,
+                          onTap: () =>
+                              _openCategoryReport(TransactionKind.income),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -151,6 +164,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           label: 'Pengeluaran',
                           value: summary.expense,
                           color: AppColors.expense,
+                          onTap: () =>
+                              _openCategoryReport(TransactionKind.expense),
                         ),
                       ),
                     ],
@@ -223,6 +238,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
     setState(() {
       _preset = preset;
       _cursor = DateTime.now();
+    });
+  }
+
+  void _openCategoryReport(TransactionKind kind) {
+    setState(() {
+      _categoryReportKind = kind;
+      _showCategoryReport = true;
     });
   }
 
@@ -569,44 +591,50 @@ class _CategoryMetric extends StatelessWidget {
     required this.label,
     required this.value,
     required this.color,
+    required this.onTap,
   });
 
   final String label;
   final double value;
   final Color color;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
-    decoration: BoxDecoration(
-      color: AppColors.surfaceAlt,
+  Widget build(BuildContext context) => Material(
+    color: AppColors.surfaceAlt,
+    borderRadius: BorderRadius.circular(14),
+    child: InkWell(
       borderRadius: BorderRadius.circular(14),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: const TextStyle(color: AppColors.muted)),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  formatRupiah(value),
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 13, 10, 13),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: const TextStyle(color: AppColors.muted)),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      formatRupiah(value),
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          ],
         ),
-        const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-      ],
+      ),
     ),
   );
 }

@@ -386,6 +386,68 @@ class CategoryDonutChart extends StatelessWidget {
   }
 }
 
+class CategoryBreakdownDonutChart extends StatelessWidget {
+  const CategoryBreakdownDonutChart({
+    super.key,
+    required this.amounts,
+    required this.categories,
+    required this.total,
+    required this.emptyLabel,
+  });
+
+  final Map<String, double> amounts;
+  final List<FinanceCategory> categories;
+  final double total;
+  final String emptyLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    if (total <= 0) {
+      return SizedBox(
+        height: 250,
+        child: Center(
+          child: Text(
+            emptyLabel,
+            style: const TextStyle(color: AppColors.muted),
+          ),
+        ),
+      );
+    }
+    final categoryMap = {
+      for (final category in categories) category.id: category,
+    };
+    final entries = amounts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return SizedBox(
+      height: 270,
+      child: PieChart(
+        PieChartData(
+          centerSpaceRadius: 58,
+          sectionsSpace: 2,
+          startDegreeOffset: -90,
+          sections: entries.map((entry) {
+            final percentage = entry.value / total * 100;
+            return PieChartSectionData(
+              value: entry.value,
+              color: categoryMap[entry.key]?.color ?? AppColors.muted,
+              radius: 42,
+              title: percentage >= 3 ? '${percentage.toStringAsFixed(0)}%' : '',
+              titlePositionPercentageOffset: 1.65,
+              titleStyle: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+              borderSide: const BorderSide(color: AppColors.surface, width: 1),
+            );
+          }).toList(),
+        ),
+        duration: const Duration(milliseconds: 240),
+      ),
+    );
+  }
+}
+
 class _Legend extends StatelessWidget {
   const _Legend({required this.color, required this.label});
 

@@ -42,8 +42,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final percent = previous.expense <= 0
         ? null
         : difference.abs() / previous.expense * 100;
-    final recent = [...widget.controller.transactions]
-      ..sort((a, b) => b.date.compareTo(a.date));
+    final recent = widget.controller.transactionsNewest;
 
     return PageFrame(
       child: ListView(
@@ -132,7 +131,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 13),
-                  const Divider(height: 1),
+                  const Divider(
+                    height: 1,
+                    thickness: 0.5,
+                    color: Color(0xFF292A2D),
+                  ),
                   InkWell(
                     onTap: widget.onSeeReports,
                     borderRadius: BorderRadius.circular(12),
@@ -210,7 +213,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                         if (index < math.min(recent.length, 4) - 1)
-                          const Divider(height: 1, indent: 72),
+                          const Divider(
+                            height: 1,
+                            thickness: 0.5,
+                            indent: 72,
+                            color: Color(0xFF292A2D),
+                          ),
                       ],
                     ],
                   ),
@@ -366,7 +374,7 @@ class _WalletCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 15),
-            const Divider(height: 1),
+            const Divider(height: 1, thickness: 0.5, color: Color(0xFF292A2D)),
             const SizedBox(height: 17),
             Row(
               children: [

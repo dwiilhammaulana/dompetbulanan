@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../core/app_theme.dart';
 import '../core/finance_period.dart';
@@ -15,11 +14,13 @@ class TransactionsScreen extends StatefulWidget {
     super.key,
     required this.controller,
     required this.onAddTransaction,
+    required this.onEditTransaction,
     required this.onSeeReports,
   });
 
   final FinanceController controller;
   final VoidCallback onAddTransaction;
+  final ValueChanged<FinanceTransaction> onEditTransaction;
   final VoidCallback onSeeReports;
 
   @override
@@ -49,18 +50,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   void _refreshSearch() => setState(() {});
 
   List<FinanceTransaction> get _periodTransactions {
-    final source = _currentCycleOnly
+    return _currentCycleOnly
         ? widget.controller.transactionsFor(widget.controller.currentPeriod)
-        : [...widget.controller.transactions];
-    return source..sort((a, b) {
-      final dateResult = b.date.compareTo(a.date);
-      return dateResult != 0 ? dateResult : b.id.compareTo(a.id);
-    });
+        : widget.controller.transactionsNewest;
   }
 
-  List<FinanceTransaction> get _visibleTransactions {
+  List<FinanceTransaction> _visibleTransactions(
+    List<FinanceTransaction> source,
+  ) {
     final query = _searchController.text.trim().toLowerCase();
-    return _periodTransactions
+    return source
         .where((transaction) {
           final filterMatch = switch (_filter) {
             _TransactionFilter.all => true,
@@ -84,93 +83,105 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final periodTransactions = _periodTransactions;
-    final transactions = _visibleTransactions;
+    final transactions = _visibleTransactions(periodTransactions);
     final grouped = <DateTime, List<FinanceTransaction>>{};
+    var totalExpense = 0.0;
+    var totalIncome = 0.0;
+    for (final transaction in periodTransactions) {
+      if (transaction.kind == TransactionKind.expense) {
+        totalExpense += transaction.amount;
+      } else {
+        totalIncome += transaction.amount;
+      }
+    }
     for (final transaction in transactions) {
       final day = FinancePeriod.dateOnly(transaction.date);
       grouped.putIfAbsent(day, () => []).add(transaction);
     }
-    final totalExpense = periodTransactions
-        .where((item) => item.kind == TransactionKind.expense)
-        .fold<double>(0, (sum, item) => sum + item.amount);
-    final totalIncome = periodTransactions
-        .where((item) => item.kind == TransactionKind.income)
-        .fold<double>(0, (sum, item) => sum + item.amount);
+    final groups = grouped.entries.toList(growable: false);
 
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
-        child: CustomScrollView(
-          key: const PageStorageKey('transactions-scroll'),
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: _HistoryHeader(
-                controller: widget.controller,
-                totalIncome: totalIncome,
-                totalExpense: totalExpense,
-                currentCycleOnly: _currentCycleOnly,
-                searching: _searching,
-                searchController: _searchController,
-                filter: _filter,
-                onToggleSearch: () {
-                  setState(() {
-                    _searching = !_searching;
-                    if (!_searching) _searchController.clear();
-                  });
-                },
-                onFilterChanged: (value) => setState(() => _filter = value),
-                onScopeChanged: (value) =>
-                    setState(() => _currentCycleOnly = value),
-                onSeeReports: widget.onSeeReports,
-              ),
+        child: Column(
+          children: [
+            _HistoryHeader(
+              controller: widget.controller,
+              currentCycleOnly: _currentCycleOnly,
+              searching: _searching,
+              searchController: _searchController,
+              filter: _filter,
+              onToggleSearch: () {
+                setState(() {
+                  _searching = !_searching;
+                  if (!_searching) _searchController.clear();
+                });
+              },
+              onFilterChanged: (value) => setState(() => _filter = value),
+              onScopeChanged: (value) =>
+                  setState(() => _currentCycleOnly = value),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 18)),
-            if (grouped.isEmpty)
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverToBoxAdapter(
-                  child: Card(
-                    child: EmptyState(
-                      icon: _searchController.text.isEmpty
-                          ? Icons.receipt_long_rounded
-                          : Icons.search_off_rounded,
-                      title: _searchController.text.isEmpty
-                          ? 'Belum ada transaksi'
-                          : 'Transaksi tidak ditemukan',
-                      message: _searchController.text.isEmpty
-                          ? (_currentCycleOnly
-                                ? 'Belum ada transaksi pada periode keuangan ini.'
-                                : 'Mulai catat pemasukan dan pengeluaran Anda.')
-                          : 'Coba gunakan kata kunci atau filter yang berbeda.',
-                      action: _searchController.text.isEmpty
-                          ? FilledButton.icon(
-                              onPressed: widget.onAddTransaction,
-                              icon: const Icon(Icons.add_rounded),
-                              label: const Text('Tambah transaksi'),
-                            )
-                          : null,
+            Expanded(
+              child: CustomScrollView(
+                key: const PageStorageKey('transactions-scroll'),
+                physics: const BouncingScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _HistorySummary(
+                      totalIncome: totalIncome,
+                      totalExpense: totalExpense,
+                      onSeeReports: widget.onSeeReports,
                     ),
                   ),
-                ),
-              )
-            else
-              SliverList.builder(
-                itemCount: grouped.length,
-                itemBuilder: (context, index) {
-                  final entry = grouped.entries.elementAt(index);
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 18),
-                    child: _DayGroup(
-                      date: entry.key,
-                      transactions: entry.value,
-                      controller: widget.controller,
-                      onDelete: _delete,
+                  const SliverToBoxAdapter(child: SizedBox(height: 18)),
+                  if (grouped.isEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      sliver: SliverToBoxAdapter(
+                        child: Card(
+                          child: EmptyState(
+                            icon: _searchController.text.isEmpty
+                                ? Icons.receipt_long_rounded
+                                : Icons.search_off_rounded,
+                            title: _searchController.text.isEmpty
+                                ? 'Belum ada transaksi'
+                                : 'Transaksi tidak ditemukan',
+                            message: _searchController.text.isEmpty
+                                ? (_currentCycleOnly
+                                      ? 'Belum ada transaksi pada periode keuangan ini.'
+                                      : 'Mulai catat pemasukan dan pengeluaran Anda.')
+                                : 'Coba gunakan kata kunci atau filter yang berbeda.',
+                            action: _searchController.text.isEmpty
+                                ? FilledButton.icon(
+                                    onPressed: widget.onAddTransaction,
+                                    icon: const Icon(Icons.add_rounded),
+                                    label: const Text('Tambah transaksi'),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverList.builder(
+                      itemCount: groups.length,
+                      itemBuilder: (context, index) {
+                        final entry = groups[index];
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: _DayGroup(
+                            date: entry.key,
+                            transactions: entry.value,
+                            controller: widget.controller,
+                            onEdit: widget.onEditTransaction,
+                            onDelete: _delete,
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
+                ],
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 106)),
+            ),
           ],
         ),
       ),
@@ -195,8 +206,6 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 class _HistoryHeader extends StatelessWidget {
   const _HistoryHeader({
     required this.controller,
-    required this.totalIncome,
-    required this.totalExpense,
     required this.currentCycleOnly,
     required this.searching,
     required this.searchController,
@@ -204,12 +213,9 @@ class _HistoryHeader extends StatelessWidget {
     required this.onToggleSearch,
     required this.onFilterChanged,
     required this.onScopeChanged,
-    required this.onSeeReports,
   });
 
   final FinanceController controller;
-  final double totalIncome;
-  final double totalExpense;
   final bool currentCycleOnly;
   final bool searching;
   final TextEditingController searchController;
@@ -217,15 +223,13 @@ class _HistoryHeader extends StatelessWidget {
   final VoidCallback onToggleSearch;
   final ValueChanged<_TransactionFilter> onFilterChanged;
   final ValueChanged<bool> onScopeChanged;
-  final VoidCallback onSeeReports;
 
   @override
   Widget build(BuildContext context) {
     final period = controller.currentPeriod;
-    final net = totalIncome - totalExpense;
     return Container(
       color: AppColors.surface,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Column(
         children: [
           SizedBox(
@@ -377,14 +381,38 @@ class _HistoryHeader extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               currentCycleOnly
-                  ? '${DateFormat('dd/MM').format(period.start)} - ${DateFormat('dd/MM').format(period.end)}'
+                  ? '${formatDayMonth(period.start)} - ${formatDayMonth(period.end)}'
                   : 'Semua transaksi',
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
             ),
           ),
           const SizedBox(height: 10),
-          const Divider(height: 1),
-          const SizedBox(height: 17),
+          const Divider(height: 1, thickness: 0.5, color: Color(0xFF292A2D)),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistorySummary extends StatelessWidget {
+  const _HistorySummary({
+    required this.totalIncome,
+    required this.totalExpense,
+    required this.onSeeReports,
+  });
+
+  final double totalIncome;
+  final double totalExpense;
+  final VoidCallback onSeeReports;
+
+  @override
+  Widget build(BuildContext context) {
+    final net = totalIncome - totalExpense;
+    return Container(
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(16, 17, 16, 20),
+      child: Column(
+        children: [
           _SummaryLine(
             label: 'Pemasukan',
             value: totalIncome,
@@ -398,7 +426,7 @@ class _HistoryHeader extends StatelessWidget {
           ),
           const Padding(
             padding: EdgeInsets.only(left: 205, top: 8),
-            child: Divider(height: 1),
+            child: Divider(height: 1, thickness: 0.5, color: Color(0xFF292A2D)),
           ),
           const SizedBox(height: 8),
           Row(
@@ -467,22 +495,27 @@ class _DayGroup extends StatelessWidget {
     required this.date,
     required this.transactions,
     required this.controller,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final DateTime date;
   final List<FinanceTransaction> transactions;
   final FinanceController controller;
+  final ValueChanged<FinanceTransaction> onEdit;
   final ValueChanged<FinanceTransaction> onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final expense = transactions
-        .where((item) => item.kind == TransactionKind.expense)
-        .fold<double>(0, (sum, item) => sum + item.amount);
-    final income = transactions
-        .where((item) => item.kind == TransactionKind.income)
-        .fold<double>(0, (sum, item) => sum + item.amount);
+    var expense = 0.0;
+    var income = 0.0;
+    for (final transaction in transactions) {
+      if (transaction.kind == TransactionKind.expense) {
+        expense += transaction.amount;
+      } else {
+        income += transaction.amount;
+      }
+    }
     final net = income - expense;
 
     return Container(
@@ -499,7 +532,7 @@ class _DayGroup extends StatelessWidget {
                   style: const TextStyle(
                     color: AppColors.ink,
                     fontSize: 38,
-                    fontWeight: FontWeight.w300,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -516,7 +549,7 @@ class _DayGroup extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      DateFormat('MMMM yyyy', 'id_ID').format(date),
+                      formatMonth(date),
                       style: const TextStyle(
                         color: AppColors.muted,
                         fontSize: 13,
@@ -544,15 +577,14 @@ class _DayGroup extends StatelessWidget {
               const SizedBox(width: 8),
             ],
           ),
-          const Divider(height: 16),
+          const Divider(height: 16, thickness: 0.5, color: Color(0xFF292A2D)),
           for (var index = 0; index < transactions.length; index++) ...[
             _TransactionTile(
               transaction: transactions[index],
               category: controller.categoryById(transactions[index].categoryId),
+              onEdit: () => onEdit(transactions[index]),
               onDelete: () => onDelete(transactions[index]),
             ),
-            if (index < transactions.length - 1)
-              const Divider(height: 1, indent: 62),
           ],
         ],
       ),
@@ -564,7 +596,7 @@ class _DayGroup extends StatelessWidget {
     final target = FinancePeriod.dateOnly(value);
     if (target == today) return 'Hari ini';
     if (target == today.subtract(const Duration(days: 1))) return 'Kemarin';
-    return DateFormat('EEEE', 'id_ID').format(value);
+    return formatWeekday(value);
   }
 }
 
@@ -572,11 +604,13 @@ class _TransactionTile extends StatelessWidget {
   const _TransactionTile({
     required this.transaction,
     required this.category,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final FinanceTransaction transaction;
   final FinanceCategory? category;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
@@ -591,6 +625,7 @@ class _TransactionTile extends StatelessWidget {
           colorHex: '#7A8B84',
         );
     return InkWell(
+      onTap: onEdit,
       onLongPress: onDelete,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -636,28 +671,7 @@ class _TransactionTile extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            PopupMenuButton<String>(
-              tooltip: 'Pilihan transaksi',
-              iconSize: 19,
-              onSelected: (value) {
-                if (value == 'delete') onDelete();
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.delete_outline_rounded,
-                        color: AppColors.expense,
-                      ),
-                      SizedBox(width: 9),
-                      Text('Hapus'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+            const SizedBox(width: 8),
           ],
         ),
       ),

@@ -4,14 +4,23 @@ import 'package:flutter/services.dart';
 import '../core/app_theme.dart';
 import '../core/formatters.dart';
 import '../models/finance_models.dart';
+import '../repositories/custody_repository.dart';
 import '../state/finance_controller.dart';
 import '../widgets/common.dart';
 import 'categories_screen.dart';
+import 'custody_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.controller});
+  const SettingsScreen({
+    super.key,
+    required this.controller,
+    required this.custodyRepository,
+    this.onSignOut,
+  });
 
   final FinanceController controller;
+  final CustodyRepository custodyRepository;
+  final Future<void> Function()? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +60,7 @@ class SettingsScreen extends StatelessWidget {
                   const Divider(height: 24),
                   _SettingRow(
                     icon: Icons.payments_rounded,
-                    label: 'Saldo awal',
+                    label: 'Saldo awal tiap siklus',
                     value: formatRupiah(wallet.initialBalance),
                   ),
                   const Divider(height: 24),
@@ -77,13 +86,15 @@ class SettingsScreen extends StatelessWidget {
                     child: OutlinedButton.icon(
                       onPressed: () => _editWallet(context),
                       icon: const Icon(Icons.edit_rounded),
-                      label: const Text('Ubah pengaturan dompet'),
+                      label: const Text('Ubah saldo dan siklus'),
                     ),
                   ),
                 ],
               ),
             ),
           ),
+          const SizedBox(height: 10),
+          _CustodyShortcut(onTap: () => _openCustody(context)),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(14),
@@ -102,7 +113,7 @@ class SettingsScreen extends StatelessWidget {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Cukup tentukan tanggal awal gajian satu kali. Tanggal akhir selalu dihitung sehari sebelum siklus berikutnya, termasuk untuk bulan yang lebih pendek.',
+                    'Tanggal siklus dan saldo awal dapat diganti kapan saja. Perubahan hanya memperbarui saldo awal periode aktif; seluruh transaksi yang sudah dicatat tetap tersimpan.',
                     style: TextStyle(
                       color: AppColors.primaryDark,
                       fontSize: 12,
@@ -114,20 +125,34 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 28),
-          SectionHeader(
+          const SectionHeader(
             title: 'Kategori',
             subtitle: 'Ikon dibuat dengan gaya orisinal yang mudah dikenali',
-            trailing: FilledButton.icon(
-              onPressed: () => _openCategories(context),
-              icon: const Icon(Icons.category_outlined, size: 18),
-              label: const Text('Kelola'),
-            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _openNewCategory(context),
+                  icon: const Icon(Icons.add_rounded, size: 19),
+                  label: const Text('Tambah kategori'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: () => _openCategories(context),
+                icon: const Icon(Icons.category_outlined, size: 18),
+                label: const Text('Kelola'),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           _CategorySection(
             title: 'Pengeluaran',
             color: AppColors.expense,
             categories: expenseCategories,
+            onEdit: (category) => _editCategory(context, category),
             onDelete: (category) => _deleteCategory(context, category),
           ),
           const SizedBox(height: 12),
@@ -135,6 +160,7 @@ class SettingsScreen extends StatelessWidget {
             title: 'Pemasukan',
             color: AppColors.income,
             categories: incomeCategories,
+            onEdit: (category) => _editCategory(context, category),
             onDelete: (category) => _deleteCategory(context, category),
           ),
           const SizedBox(height: 28),
@@ -165,12 +191,12 @@ class SettingsScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'SQLite lokal',
+                              'Supabase Cloud',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'Semua data tersimpan di perangkat tanpa akun dan tanpa internet.',
+                              'Data tersimpan aman di akun Anda dan dapat dibuka kembali di perangkat lain.',
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ],
@@ -192,7 +218,7 @@ class SettingsScreen extends StatelessWidget {
                       SizedBox(width: 9),
                       Expanded(
                         child: Text(
-                          'Menghapus aplikasi juga akan menghapus database lokal. Fitur ekspor dan pemulihan cadangan dapat ditambahkan pada tahap berikutnya.',
+                          'Setiap akun hanya dapat mengakses dompet, kategori, dan transaksinya sendiri.',
                           style: TextStyle(
                             color: AppColors.muted,
                             fontSize: 11,
@@ -206,6 +232,17 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (onSignOut != null) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onSignOut,
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('Keluar dari akun'),
+              ),
+            ),
+          ],
           const SizedBox(height: 22),
           const Center(
             child: Text(
@@ -242,6 +279,40 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _openCustody(BuildContext context) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => CustodyScreen(repository: custodyRepository),
+      ),
+    );
+  }
+
+  Future<void> _openNewCategory(BuildContext context) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => NewCategoryScreen(
+          controller: controller,
+          initialKind: TransactionKind.expense,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editCategory(
+    BuildContext context,
+    FinanceCategory category,
+  ) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => NewCategoryScreen(
+          controller: controller,
+          initialKind: category.kind,
+          category: category,
+        ),
+      ),
+    );
+  }
+
   Future<void> _deleteCategory(
     BuildContext context,
     FinanceCategory category,
@@ -258,6 +329,58 @@ class SettingsScreen extends StatelessWidget {
       showResultSnackBar(context, error, 'Kategori berhasil dihapus.');
     }
   }
+}
+
+class _CustodyShortcut extends StatelessWidget {
+  const _CustodyShortcut({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceAlt,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.inventory_2_outlined,
+                size: 20,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Uang titipan',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Catatan uang orang lain · terpisah dari transaksi pribadi',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _SettingRow extends StatelessWidget {
@@ -302,12 +425,14 @@ class _CategorySection extends StatelessWidget {
     required this.title,
     required this.color,
     required this.categories,
+    required this.onEdit,
     required this.onDelete,
   });
 
   final String title;
   final Color color;
   final List<FinanceCategory> categories;
+  final ValueChanged<FinanceCategory> onEdit;
   final ValueChanged<FinanceCategory> onDelete;
 
   @override
@@ -349,6 +474,7 @@ class _CategorySection extends StatelessWidget {
                         color: category.color,
                       ),
                       label: Text(category.name),
+                      onSelected: (_) => onEdit(category),
                       onDeleted: () => onDelete(category),
                       deleteIcon: const Icon(Icons.close_rounded, size: 17),
                     ),
@@ -423,9 +549,10 @@ class _WalletDialogState extends State<_WalletDialog> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: const InputDecoration(
-                  labelText: 'Saldo awal',
+                  labelText: 'Saldo awal setiap siklus',
                   prefixText: 'Rp ',
-                  helperText: 'Saldo saat pertama mulai memakai aplikasi',
+                  helperText:
+                      'Diterapkan ulang saat siklus baru, tanpa menghapus transaksi',
                 ),
               ),
               const SizedBox(height: 12),

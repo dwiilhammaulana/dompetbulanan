@@ -38,7 +38,7 @@ ThemeData buildAppTheme() {
     scaffoldBackgroundColor: AppColors.canvas,
     canvasColor: AppColors.surface,
     fontFamilyFallback: const ['Inter', 'Segoe UI', 'Roboto'],
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: InkRipple.splashFactory,
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
