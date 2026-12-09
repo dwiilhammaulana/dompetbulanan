@@ -30,8 +30,14 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  bool _showBalance = true;
+  final ValueNotifier<bool> _showBalance = ValueNotifier(true);
   bool _monthlyReport = true;
+
+  @override
+  void dispose() {
+    _showBalance.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,21 +56,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
         padding: EdgeInsets.zero,
         physics: const BouncingScrollPhysics(),
         children: [
-          _TopBalance(
-            balance: widget.controller.walletBalance,
-            showBalance: _showBalance,
-            onToggleBalance: () => setState(() => _showBalance = !_showBalance),
-            onSearch: widget.onSeeTransactions,
-            onNotifications: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Tidak ada pengingat baru.')),
+          ValueListenableBuilder<bool>(
+            valueListenable: _showBalance,
+            builder: (context, showBalance, _) => _TopBalance(
+              balance: widget.controller.walletBalance,
+              showBalance: showBalance,
+              onToggleBalance: () => _showBalance.value = !showBalance,
+              onSearch: widget.onSeeTransactions,
+              onNotifications: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Tidak ada pengingat baru.')),
+              ),
             ),
           ),
           const SizedBox(height: 24),
-          _WalletCard(
-            walletName: widget.controller.wallet.name,
-            balance: widget.controller.walletBalance,
-            showBalance: _showBalance,
-            onTap: widget.onOpenSettings,
+          ValueListenableBuilder<bool>(
+            valueListenable: _showBalance,
+            builder: (context, showBalance, _) => _WalletCard(
+              walletName: widget.controller.wallet.name,
+              balance: widget.controller.walletBalance,
+              showBalance: showBalance,
+              onTap: widget.onOpenSettings,
+            ),
           ),
           const SizedBox(height: 26),
           _SectionLink(

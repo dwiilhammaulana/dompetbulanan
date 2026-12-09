@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/finance_period.dart';
@@ -17,7 +19,12 @@ class MonthlyCashFlow {
 }
 
 class FinanceController extends ChangeNotifier {
-  FinanceController(this.repository);
+  FinanceController(this.repository) {
+    if (repository is FinanceDataUpdates) {
+      final updates = repository as FinanceDataUpdates;
+      _dataSubscription = updates.dataUpdates.listen(_applyBackgroundData);
+    }
+  }
 
   final FinanceRepository repository;
 
@@ -29,9 +36,11 @@ class FinanceController extends ChangeNotifier {
   List<FinanceTransaction>? _cachedTransactionSource;
   List<FinanceTransaction> _transactionsNewest = const [];
   final Map<String, FinanceSummary> _summaryCache = {};
+  final Map<String, List<FinanceTransaction>> _transactionQueryCache = {};
   List<FinanceCategory>? _cachedCategorySource;
   Map<String, FinanceCategory> _categoriesById = const {};
   Map<TransactionKind, List<FinanceCategory>> _categoriesByKind = const {};
+  StreamSubscription<FinanceData>? _dataSubscription;
 
   FinanceData? get data => _data;
   bool get loading => _loading;
@@ -105,13 +114,20 @@ class FinanceController extends ChangeNotifier {
     TransactionKind? kind,
   }) {
     _ensureTransactionCache();
-    return _transactionsNewest
-        .where(
+    final key =
+        '${period.start.microsecondsSinceEpoch}:'
+        '${period.end.microsecondsSinceEpoch}:'
+        '${kind?.name ?? 'all'}';
+    return _transactionQueryCache.putIfAbsent(
+      key,
+      () => List.unmodifiable(
+        _transactionsNewest.where(
           (transaction) =>
               period.contains(transaction.date) &&
               (kind == null || transaction.kind == kind),
-        )
-        .toList(growable: false);
+        ),
+      ),
+    );
   }
 
   List<MonthlyCashFlow> monthlyCashFlow({
@@ -256,12 +272,19 @@ class FinanceController extends ChangeNotifier {
     );
   }
 
-  Future<String?> deleteCategory(String id) => _optimisticMutate(
-    nextData: _copyData(
-      categories: categories.where((item) => item.id != id).toList(),
-    ),
-    persist: () => repository.deleteCategory(id),
-  );
+  Future<String?> deleteCategory(String id) {
+    if (transactions.any((item) => item.categoryId == id)) {
+      return Future.value(
+        'Kategori masih dipakai oleh transaksi dan belum dapat dihapus.',
+      );
+    }
+    return _optimisticMutate(
+      nextData: _copyData(
+        categories: categories.where((item) => item.id != id).toList(),
+      ),
+      persist: () => repository.deleteCategory(id),
+    );
+  }
 
   FinanceData _copyData({
     WalletSettings? wallet,
@@ -288,6 +311,7 @@ class FinanceController extends ChangeNotifier {
       }),
     );
     _summaryCache.clear();
+    _transactionQueryCache.clear();
   }
 
   void _ensureCategoryCache() {
@@ -392,9 +416,17 @@ class FinanceController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  void _applyBackgroundData(FinanceData data) {
+    if (_disposed || _mutating) return;
+    _data = data;
+    _error = null;
+    _notify();
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    _dataSubscription?.cancel();
     super.dispose();
   }
 
@@ -409,8 +441,10 @@ class FinanceController extends ChangeNotifier {
         message.contains('23505')) {
       return 'Nama kategori tersebut sudah ada.';
     }
-    if (message.contains('SocketException') ||
-        message.contains('Failed host')) {
+    if (lowerMessage.contains('socketexception') ||
+        lowerMessage.contains('failed host') ||
+        lowerMessage.contains('timeoutexception') ||
+        lowerMessage.contains('connection')) {
       return 'Tidak dapat terhubung ke internet. Periksa koneksi lalu coba lagi.';
     }
     return message.replaceFirst('Bad state: ', '');

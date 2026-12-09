@@ -1,25 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../core/app_theme.dart';
 import '../core/formatters.dart';
 import '../models/finance_models.dart';
 import '../repositories/custody_repository.dart';
+import '../repositories/gold_repository.dart';
 import '../state/finance_controller.dart';
 import '../widgets/common.dart';
 import 'categories_screen.dart';
 import 'custody_screen.dart';
+import 'gold_savings_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
     required this.controller,
     required this.custodyRepository,
+    required this.goldRepository,
     this.onSignOut,
   });
 
   final FinanceController controller;
   final CustodyRepository custodyRepository;
+  final GoldRepository goldRepository;
   final Future<void> Function()? onSignOut;
 
   @override
@@ -95,6 +98,8 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _CustodyShortcut(onTap: () => _openCustody(context)),
+          const SizedBox(height: 10),
+          _GoldSavingsShortcut(onTap: () => _openGoldSavings(context)),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.all(14),
@@ -196,7 +201,7 @@ class SettingsScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              'Data tersimpan aman di akun Anda dan dapat dibuka kembali di perangkat lain.',
+                              'Data disimpan di ponsel untuk akses offline, lalu disinkronkan aman ke akun Anda.',
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ],
@@ -218,7 +223,7 @@ class SettingsScreen extends StatelessWidget {
                       SizedBox(width: 9),
                       Expanded(
                         child: Text(
-                          'Setiap akun hanya dapat mengakses dompet, kategori, dan transaksinya sendiri.',
+                          'Setiap akun hanya dapat mengakses datanya sendiri. Perubahan offline akan dikirim otomatis saat internet kembali.',
                           style: TextStyle(
                             color: AppColors.muted,
                             fontSize: 11,
@@ -283,6 +288,14 @@ class SettingsScreen extends StatelessWidget {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => CustodyScreen(repository: custodyRepository),
+      ),
+    );
+  }
+
+  Future<void> _openGoldSavings(BuildContext context) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => GoldSavingsScreen(repository: goldRepository),
       ),
     );
   }
@@ -370,6 +383,58 @@ class _CustodyShortcut extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     'Catatan uang orang lain · terpisah dari transaksi pribadi',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _GoldSavingsShortcut extends StatelessWidget {
+  const _GoldSavingsShortcut({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE8B84A).withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.savings_rounded,
+                size: 20,
+                color: Color(0xFFE8B84A),
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Tabungan emas',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Modal dan gram emas fisik · terpisah dari dompet',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
@@ -508,10 +573,10 @@ class _WalletDialogState extends State<_WalletDialog> {
     super.initState();
     _name = TextEditingController(text: widget.wallet.name);
     _balance = TextEditingController(
-      text: widget.wallet.initialBalance.toStringAsFixed(0),
+      text: formatDecimal(widget.wallet.initialBalance.round()),
     );
     _budget = TextEditingController(
-      text: widget.wallet.monthlyBudget.toStringAsFixed(0),
+      text: formatDecimal(widget.wallet.monthlyBudget.round()),
     );
     _startDay = widget.wallet.cycleStartDay;
   }
@@ -547,7 +612,7 @@ class _WalletDialogState extends State<_WalletDialog> {
               TextFormField(
                 controller: _balance,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: const [ThousandsSeparatorInputFormatter()],
                 decoration: const InputDecoration(
                   labelText: 'Saldo awal setiap siklus',
                   prefixText: 'Rp ',
@@ -559,7 +624,7 @@ class _WalletDialogState extends State<_WalletDialog> {
               TextFormField(
                 controller: _budget,
                 keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                inputFormatters: const [ThousandsSeparatorInputFormatter()],
                 decoration: const InputDecoration(
                   labelText: 'Batas pengeluaran normal',
                   prefixText: 'Rp ',

@@ -70,13 +70,13 @@ class SupabaseCustodyRepository implements CustodyRepository {
   @override
   Future<void> addAccount(CustodyAccount account) async {
     final now = DateTime.now().toUtc().toIso8601String();
-    await client.from('custody_accounts').insert({
+    await client.from('custody_accounts').upsert({
       'id': account.id.isEmpty ? _newId('custody-account') : account.id,
       'user_id': _userId,
       'name': account.name.trim(),
       'created_at': now,
       'updated_at': now,
-    });
+    }, onConflict: 'id');
   }
 
   @override
@@ -103,7 +103,7 @@ class SupabaseCustodyRepository implements CustodyRepository {
   @override
   Future<void> addEntry(CustodyEntry entry) async {
     final now = DateTime.now().toUtc().toIso8601String();
-    await client.from('custody_entries').insert({
+    await client.from('custody_entries').upsert({
       'id': entry.id.isEmpty ? _newId('custody-entry') : entry.id,
       'user_id': _userId,
       'account_id': entry.accountId,
@@ -113,7 +113,7 @@ class SupabaseCustodyRepository implements CustodyRepository {
       'note': entry.note.trim(),
       'created_at': now,
       'updated_at': now,
-    });
+    }, onConflict: 'id');
   }
 
   @override

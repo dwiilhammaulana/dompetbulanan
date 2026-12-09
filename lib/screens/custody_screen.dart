@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../core/app_theme.dart';
 import '../core/formatters.dart';
@@ -601,7 +600,7 @@ class _EntryDialogState extends State<_EntryDialog> {
     super.initState();
     _kind = widget.initialKind;
     _amount = TextEditingController(
-      text: widget.entry?.amount.toStringAsFixed(0) ?? '',
+      text: formatDecimal(widget.entry?.amount.round() ?? 0),
     );
     _note = TextEditingController(text: widget.entry?.note ?? '');
   }
@@ -645,11 +644,19 @@ class _EntryDialogState extends State<_EntryDialog> {
               controller: _amount,
               autofocus: true,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: const [ThousandsSeparatorInputFormatter()],
               decoration: const InputDecoration(
                 labelText: 'Nominal',
                 prefixText: 'Rp ',
               ),
+              onTap: () {
+                if (parseMoney(_amount.text) == 0) {
+                  _amount.selection = TextSelection(
+                    baseOffset: 0,
+                    extentOffset: _amount.text.length,
+                  );
+                }
+              },
               validator: (value) => parseMoney(value ?? '') <= 0
                   ? 'Masukkan nominal lebih dari nol.'
                   : null,

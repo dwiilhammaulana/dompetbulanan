@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../models/finance_models.dart';
 
 abstract class FinanceRepository {
@@ -19,4 +21,8 @@ abstract class FinanceRepository {
   Future<void> updateCategory(FinanceCategory category);
 
   Future<void> deleteCategory(String categoryId);
+}
+
+abstract interface class FinanceDataUpdates {
+  Stream<FinanceData> get dataUpdates;
 }

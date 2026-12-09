@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/app_theme.dart';
 import 'repositories/custody_repository.dart';
 import 'repositories/finance_repository.dart';
+import 'repositories/gold_repository.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/reports_screen.dart';
@@ -19,11 +20,13 @@ class DompetBulananApp extends StatelessWidget {
     super.key,
     required this.repository,
     required this.custodyRepository,
+    required this.goldRepository,
     this.auth,
   });
 
   final FinanceRepository repository;
   final CustodyRepository custodyRepository;
+  final GoldRepository goldRepository;
   final GoTrueClient? auth;
 
   @override
@@ -42,12 +45,14 @@ class DompetBulananApp extends StatelessWidget {
         ? FinanceShell(
             repository: repository,
             custodyRepository: custodyRepository,
+            goldRepository: goldRepository,
           )
         : AuthGate(
             auth: auth!,
             signedInBuilder: (_) => FinanceShell(
               repository: repository,
               custodyRepository: custodyRepository,
+              goldRepository: goldRepository,
               auth: auth,
             ),
           ),
@@ -59,11 +64,13 @@ class FinanceShell extends StatefulWidget {
     super.key,
     required this.repository,
     required this.custodyRepository,
+    required this.goldRepository,
     this.auth,
   });
 
   final FinanceRepository repository;
   final CustodyRepository custodyRepository;
+  final GoldRepository goldRepository;
   final GoTrueClient? auth;
 
   @override
@@ -72,12 +79,18 @@ class FinanceShell extends StatefulWidget {
 
 class _FinanceShellState extends State<FinanceShell> {
   late final FinanceController _controller;
-  int _selectedIndex = 0;
+  late final Widget _loadedShell;
 
   @override
   void initState() {
     super.initState();
     _controller = FinanceController(widget.repository)..load();
+    _loadedShell = _LoadedFinanceShell(
+      controller: _controller,
+      custodyRepository: widget.custodyRepository,
+      goldRepository: widget.goldRepository,
+      auth: widget.auth,
+    );
   }
 
   @override
@@ -86,19 +99,11 @@ class _FinanceShellState extends State<FinanceShell> {
     super.dispose();
   }
 
-  Future<void> _openAddTransaction() =>
-      showAddTransactionSheet(context, _controller);
-
-  void _selectPage(int index) {
-    if (_selectedIndex == index) return;
-    HapticFeedback.selectionClick();
-    setState(() => _selectedIndex = index);
-  }
-
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _controller,
-    builder: (context, _) {
+    child: _loadedShell,
+    builder: (context, loadedShell) {
       if (_controller.loading) {
         return const Scaffold(
           body: Center(
@@ -152,49 +157,162 @@ class _FinanceShellState extends State<FinanceShell> {
         );
       }
 
-      final pages = [
-        DashboardScreen(
+      return loadedShell!;
+    },
+  );
+}
+
+class _LoadedFinanceShell extends StatefulWidget {
+  const _LoadedFinanceShell({
+    required this.controller,
+    required this.custodyRepository,
+    required this.goldRepository,
+    required this.auth,
+  });
+
+  final FinanceController controller;
+  final CustodyRepository custodyRepository;
+  final GoldRepository goldRepository;
+  final GoTrueClient? auth;
+
+  @override
+  State<_LoadedFinanceShell> createState() => _LoadedFinanceShellState();
+}
+
+class _LoadedFinanceShellState extends State<_LoadedFinanceShell> {
+  int _selectedIndex = 0;
+
+  Future<void> _openAddTransaction() =>
+      showAddTransactionSheet(context, widget.controller);
+
+  void _selectPage(int index) {
+    if (_selectedIndex == index) return;
+    HapticFeedback.selectionClick();
+    setState(() => _selectedIndex = index);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = <Widget>[
+      _ActiveControllerPage(
+        key: const ValueKey('ringkasan-slot'),
+        controller: widget.controller,
+        active: _selectedIndex == 0,
+        builder: (_) => DashboardScreen(
           key: const PageStorageKey('ringkasan'),
-          controller: _controller,
+          controller: widget.controller,
           onAddTransaction: _openAddTransaction,
           onSeeTransactions: () => _selectPage(1),
           onSeeReports: () => _selectPage(2),
           onOpenSettings: () => _selectPage(3),
         ),
-        TransactionsScreen(
+      ),
+      _ActiveControllerPage(
+        key: const ValueKey('transaksi-slot'),
+        controller: widget.controller,
+        active: _selectedIndex == 1,
+        builder: (_) => TransactionsScreen(
           key: const PageStorageKey('transaksi'),
-          controller: _controller,
+          controller: widget.controller,
           onAddTransaction: _openAddTransaction,
           onEditTransaction: (transaction) =>
-              showEditTransactionPage(context, _controller, transaction),
+              showEditTransactionPage(context, widget.controller, transaction),
           onSeeReports: () => _selectPage(2),
         ),
-        ReportsScreen(
+      ),
+      _ActiveControllerPage(
+        key: const ValueKey('anggaran-slot'),
+        controller: widget.controller,
+        active: _selectedIndex == 2,
+        builder: (_) => ReportsScreen(
           key: const PageStorageKey('anggaran'),
-          controller: _controller,
+          controller: widget.controller,
         ),
-        SettingsScreen(
+      ),
+      _ActiveControllerPage(
+        key: const ValueKey('akun-slot'),
+        controller: widget.controller,
+        active: _selectedIndex == 3,
+        builder: (_) => SettingsScreen(
           key: const PageStorageKey('akun'),
-          controller: _controller,
+          controller: widget.controller,
           custodyRepository: widget.custodyRepository,
+          goldRepository: widget.goldRepository,
           onSignOut: widget.auth?.signOut,
         ),
-      ];
+      ),
+    ];
 
-      return Scaffold(
-        resizeToAvoidBottomInset: false,
-        body: SafeArea(
-          bottom: false,
-          child: IndexedStack(index: _selectedIndex, children: pages),
-        ),
-        bottomNavigationBar: _FinanceBottomBar(
-          selectedIndex: _selectedIndex,
-          onSelected: _selectPage,
-          onAddTransaction: _openAddTransaction,
-        ),
-      );
-    },
-  );
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        bottom: false,
+        child: IndexedStack(index: _selectedIndex, children: pages),
+      ),
+      bottomNavigationBar: _FinanceBottomBar(
+        selectedIndex: _selectedIndex,
+        onSelected: _selectPage,
+        onAddTransaction: _openAddTransaction,
+      ),
+    );
+  }
+}
+
+class _ActiveControllerPage extends StatefulWidget {
+  const _ActiveControllerPage({
+    super.key,
+    required this.controller,
+    required this.active,
+    required this.builder,
+  });
+
+  final FinanceController controller;
+  final bool active;
+  final WidgetBuilder builder;
+
+  @override
+  State<_ActiveControllerPage> createState() => _ActiveControllerPageState();
+}
+
+class _ActiveControllerPageState extends State<_ActiveControllerPage> {
+  Widget? _content;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) widget.controller.addListener(_handleDataChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ActiveControllerPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller == widget.controller &&
+        oldWidget.active == widget.active) {
+      return;
+    }
+    if (oldWidget.active) {
+      oldWidget.controller.removeListener(_handleDataChanged);
+    }
+    if (widget.active) widget.controller.addListener(_handleDataChanged);
+  }
+
+  void _handleDataChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    if (widget.active) widget.controller.removeListener(_handleDataChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.active) _content = widget.builder(context);
+    final content = _content;
+    if (content == null) return const SizedBox.shrink();
+    return RepaintBoundary(child: content);
+  }
 }
 
 class _FinanceBottomBar extends StatelessWidget {
@@ -209,56 +327,64 @@ class _FinanceBottomBar extends StatelessWidget {
   final VoidCallback onAddTransaction;
 
   @override
-  Widget build(BuildContext context) => BottomAppBar(
+  Widget build(BuildContext context) => ColoredBox(
     key: const Key('finance-bottom-bar'),
-    height: 56,
-    padding: const EdgeInsets.symmetric(horizontal: 3),
     color: AppColors.nav,
-    surfaceTintColor: Colors.transparent,
-    elevation: 0,
-    child: Row(
-      children: [
-        Expanded(
-          child: _BottomItem(
-            icon: Icons.home_outlined,
-            selectedIcon: Icons.home_rounded,
-            label: 'Ringkasan',
-            selected: selectedIndex == 0,
-            onTap: () => onSelected(0),
-          ),
+    child: SafeArea(
+      top: false,
+      maintainBottomViewPadding: true,
+      minimum: const EdgeInsets.only(bottom: 4),
+      child: BottomAppBar(
+        height: 56,
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        color: AppColors.nav,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        child: Row(
+          children: [
+            Expanded(
+              child: _BottomItem(
+                icon: Icons.home_outlined,
+                selectedIcon: Icons.home_rounded,
+                label: 'Ringkasan',
+                selected: selectedIndex == 0,
+                onTap: () => onSelected(0),
+              ),
+            ),
+            Expanded(
+              child: _BottomItem(
+                icon: Icons.account_balance_wallet_outlined,
+                selectedIcon: Icons.account_balance_wallet_rounded,
+                label: 'Transaksi',
+                selected: selectedIndex == 1,
+                onTap: () => onSelected(1),
+              ),
+            ),
+            SizedBox(
+              width: 62,
+              child: _AddTransactionButton(onTap: onAddTransaction),
+            ),
+            Expanded(
+              child: _BottomItem(
+                icon: Icons.stacked_bar_chart_outlined,
+                selectedIcon: Icons.stacked_bar_chart_rounded,
+                label: 'Anggaran',
+                selected: selectedIndex == 2,
+                onTap: () => onSelected(2),
+              ),
+            ),
+            Expanded(
+              child: _BottomItem(
+                icon: Icons.person_outline_rounded,
+                selectedIcon: Icons.person_rounded,
+                label: 'Akun',
+                selected: selectedIndex == 3,
+                onTap: () => onSelected(3),
+              ),
+            ),
+          ],
         ),
-        Expanded(
-          child: _BottomItem(
-            icon: Icons.account_balance_wallet_outlined,
-            selectedIcon: Icons.account_balance_wallet_rounded,
-            label: 'Transaksi',
-            selected: selectedIndex == 1,
-            onTap: () => onSelected(1),
-          ),
-        ),
-        SizedBox(
-          width: 62,
-          child: _AddTransactionButton(onTap: onAddTransaction),
-        ),
-        Expanded(
-          child: _BottomItem(
-            icon: Icons.stacked_bar_chart_outlined,
-            selectedIcon: Icons.stacked_bar_chart_rounded,
-            label: 'Anggaran',
-            selected: selectedIndex == 2,
-            onTap: () => onSelected(2),
-          ),
-        ),
-        Expanded(
-          child: _BottomItem(
-            icon: Icons.person_outline_rounded,
-            selectedIcon: Icons.person_rounded,
-            label: 'Akun',
-            selected: selectedIndex == 3,
-            onTap: () => onSelected(3),
-          ),
-        ),
-      ],
+      ),
     ),
   );
 }

@@ -2,16 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'offline/offline_store.dart';
+import 'offline/offline_sync.dart';
+import 'repositories/offline_first_custody_repository.dart';
+import 'repositories/offline_first_finance_repository.dart';
+import 'repositories/offline_first_gold_repository.dart';
 import 'repositories/supabase_custody_repository.dart';
 import 'repositories/supabase_finance_repository.dart';
+import 'repositories/supabase_gold_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('id_ID');
 
   final configuredSupabaseUrl = String.fromEnvironment('SUPABASE_URL');
   final configuredSupabasePublishableKey = String.fromEnvironment(
@@ -34,9 +38,10 @@ Future<void> main() async {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
       statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: Color(0xFF2B2C2F),
+      systemNavigationBarColor: Colors.transparent,
       systemNavigationBarIconBrightness: Brightness.light,
-      systemNavigationBarDividerColor: Color(0xFF2B2C2F),
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
     ),
   );
 
@@ -48,10 +53,33 @@ Future<void> main() async {
     await GoogleSignIn.instance.initialize(serverClientId: googleWebClientId);
   }
   final client = Supabase.instance.client;
+  final offlineStore = OfflineStore.forCurrentPlatform();
+  final financeRepository = OfflineFirstFinanceRepository(
+    remote: SupabaseFinanceRepository(client),
+    store: offlineStore,
+    currentUserId: () => client.auth.currentUser?.id,
+  );
+  final custodyRepository = OfflineFirstCustodyRepository(
+    remote: SupabaseCustodyRepository(client),
+    store: offlineStore,
+    currentUserId: () => client.auth.currentUser?.id,
+  );
+  final goldRepository = OfflineFirstGoldRepository(
+    remote: SupabaseGoldRepository(client),
+    store: offlineStore,
+    currentUserId: () => client.auth.currentUser?.id,
+  );
+  final offlineSyncService = OfflineSyncService([
+    financeRepository,
+    custodyRepository,
+    goldRepository,
+  ]);
+  offlineSyncService.start();
   runApp(
     DompetBulananApp(
-      repository: SupabaseFinanceRepository(client),
-      custodyRepository: SupabaseCustodyRepository(client),
+      repository: financeRepository,
+      custodyRepository: custodyRepository,
+      goldRepository: goldRepository,
       auth: client.auth,
     ),
   );

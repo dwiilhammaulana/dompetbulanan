@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../core/app_theme.dart';
 import '../core/finance_period.dart';
@@ -32,6 +33,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   _TransactionFilter _filter = _TransactionFilter.all;
   bool _currentCycleOnly = true;
   bool _searching = false;
+  List<FinanceTransaction>? _indexedTransactions;
+  List<FinanceCategory>? _indexedCategories;
+  Map<String, String> _searchIndex = const {};
+  List<FinanceTransaction>? _totalsSource;
+  (double, double) _totals = (0, 0);
 
   @override
   void initState() {
@@ -59,6 +65,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     List<FinanceTransaction> source,
   ) {
     final query = _searchController.text.trim().toLowerCase();
+    _ensureSearchIndex(source);
     return source
         .where((transaction) {
           final filterMatch = switch (_filter) {
@@ -70,14 +77,41 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           };
           if (!filterMatch) return false;
           if (query.isEmpty) return true;
-          final category = widget.controller.categoryById(
-            transaction.categoryId,
-          );
-          return transaction.note.toLowerCase().contains(query) ||
-              (category?.name.toLowerCase().contains(query) ?? false) ||
-              transaction.amount.toStringAsFixed(0).contains(query);
+          return (_searchIndex[transaction.id] ?? '').contains(query);
         })
         .toList(growable: false);
+  }
+
+  void _ensureSearchIndex(List<FinanceTransaction> source) {
+    final categories = widget.controller.categories;
+    if (identical(source, _indexedTransactions) &&
+        identical(categories, _indexedCategories)) {
+      return;
+    }
+    _indexedTransactions = source;
+    _indexedCategories = categories;
+    _searchIndex = {
+      for (final transaction in source)
+        transaction.id:
+            '${transaction.note.toLowerCase()} '
+            '${widget.controller.categoryById(transaction.categoryId)?.name.toLowerCase() ?? ''} '
+            '${transaction.amount.toStringAsFixed(0)}',
+    };
+  }
+
+  (double, double) _totalsFor(List<FinanceTransaction> source) {
+    if (identical(source, _totalsSource)) return _totals;
+    var income = 0.0;
+    var expense = 0.0;
+    for (final transaction in source) {
+      if (transaction.kind == TransactionKind.expense) {
+        expense += transaction.amount;
+      } else {
+        income += transaction.amount;
+      }
+    }
+    _totalsSource = source;
+    return _totals = (income, expense);
   }
 
   @override
@@ -85,15 +119,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final periodTransactions = _periodTransactions;
     final transactions = _visibleTransactions(periodTransactions);
     final grouped = <DateTime, List<FinanceTransaction>>{};
-    var totalExpense = 0.0;
-    var totalIncome = 0.0;
-    for (final transaction in periodTransactions) {
-      if (transaction.kind == TransactionKind.expense) {
-        totalExpense += transaction.amount;
-      } else {
-        totalIncome += transaction.amount;
-      }
-    }
+    final (totalIncome, totalExpense) = _totalsFor(periodTransactions);
     for (final transaction in transactions) {
       final day = FinancePeriod.dateOnly(transaction.date);
       grouped.putIfAbsent(day, () => []).add(transaction);
@@ -124,6 +150,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             Expanded(
               child: CustomScrollView(
                 key: const PageStorageKey('transactions-scroll'),
+                scrollCacheExtent: const ScrollCacheExtent.pixels(700),
                 physics: const BouncingScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(

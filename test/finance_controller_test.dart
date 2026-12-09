@@ -172,6 +172,32 @@ void main() {
     expect(controller.summaryFor(period).expense, 35000);
     expect(controller.summaryFor(period).expense, 35000);
   });
+
+  test('hasil filter periode digunakan ulang sampai data berubah', () async {
+    final repository = _MemoryRepository();
+    final controller = FinanceController(repository);
+    await controller.load();
+    final period = FinancePeriod(
+      start: DateTime.now().subtract(const Duration(days: 2)),
+      end: DateTime.now().add(const Duration(days: 2)),
+    );
+
+    final first = controller.transactionsFor(period);
+    final second = controller.transactionsFor(period);
+    expect(identical(first, second), isTrue);
+
+    final category = controller.categoriesFor(TransactionKind.expense).first;
+    await controller.addTransaction(
+      kind: TransactionKind.expense,
+      amount: 12000,
+      date: DateTime.now(),
+      category: category,
+      note: '',
+    );
+    final afterMutation = controller.transactionsFor(period);
+    expect(identical(first, afterMutation), isFalse);
+    expect(afterMutation, hasLength(first.length + 1));
+  });
 }
 
 FinanceTransaction _transaction({

@@ -380,20 +380,16 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                           ),
                           const SizedBox(width: 18),
                           Expanded(
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 120),
-                              child: FittedBox(
-                                key: ValueKey(_amountLabel),
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  _amountLabel,
-                                  style: TextStyle(
-                                    color: kindColor,
-                                    fontSize: 38,
-                                    fontWeight: FontWeight.w400,
-                                    height: 1,
-                                  ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                _amountLabel,
+                                style: TextStyle(
+                                  color: kindColor,
+                                  fontSize: 38,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1,
                                 ),
                               ),
                             ),

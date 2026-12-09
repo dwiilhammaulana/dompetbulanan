@@ -209,7 +209,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
   @override
   Future<void> addTransaction(FinanceTransaction transaction) async {
     final now = DateTime.now().toUtc().toIso8601String();
-    await client.from('transactions').insert({
+    await client.from('transactions').upsert({
       'id': transaction.id.isEmpty ? _newId('transaction') : transaction.id,
       'user_id': _userId,
       'wallet_id': transaction.walletId,
@@ -220,7 +220,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
       'note': transaction.note.trim(),
       'created_at': now,
       'updated_at': now,
-    });
+    }, onConflict: 'id');
   }
 
   @override
@@ -251,7 +251,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
 
   @override
   Future<void> addCategory(FinanceCategory category) async {
-    await client.from('categories').insert({
+    await client.from('categories').upsert({
       'id': category.id.isEmpty ? _newId('category') : category.id,
       'user_id': _userId,
       'name': category.name.trim(),
@@ -260,7 +260,7 @@ class SupabaseFinanceRepository implements FinanceRepository {
       'color_hex': category.colorHex,
       'is_default': false,
       'created_at': DateTime.now().toUtc().toIso8601String(),
-    });
+    }, onConflict: 'id');
   }
 
   @override

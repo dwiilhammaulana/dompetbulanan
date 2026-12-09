@@ -69,52 +69,37 @@ class SpendingComparisonChart extends StatelessWidget {
         const SizedBox(height: 18),
         SizedBox(
           height: 210,
-          child: LineChart(
-            LineChartData(
-              minX: 1,
-              maxX: maxX,
-              minY: 0,
-              maxY: maxY,
-              gridData: FlGridData(
-                drawVerticalLine: false,
-                horizontalInterval: maxY / 4,
-                getDrawingHorizontalLine: (_) => const FlLine(
-                  color: AppColors.border,
-                  strokeWidth: 1,
-                  dashArray: [4, 5],
-                ),
-              ),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 42,
-                    interval: maxY / 4,
-                    getTitlesWidget: (value, _) => Text(
-                      formatCompactRupiah(value),
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 10,
-                      ),
-                    ),
+          child: RepaintBoundary(
+            child: LineChart(
+              LineChartData(
+                minX: 1,
+                maxX: maxX,
+                minY: 0,
+                maxY: maxY,
+                gridData: FlGridData(
+                  drawVerticalLine: false,
+                  horizontalInterval: maxY / 4,
+                  getDrawingHorizontalLine: (_) => const FlLine(
+                    color: AppColors.border,
+                    strokeWidth: 1,
+                    dashArray: [4, 5],
                   ),
                 ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 26,
-                    interval: interval,
-                    getTitlesWidget: (value, _) => Padding(
-                      padding: const EdgeInsets.only(top: 7),
-                      child: Text(
-                        'H${value.round()}',
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 42,
+                      interval: maxY / 4,
+                      getTitlesWidget: (value, _) => Text(
+                        formatCompactRupiah(value),
                         style: const TextStyle(
                           color: AppColors.muted,
                           fontSize: 10,
@@ -122,58 +107,75 @@ class SpendingComparisonChart extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
-              ),
-              lineTouchData: LineTouchData(
-                touchTooltipData: LineTouchTooltipData(
-                  getTooltipColor: (_) => AppColors.surfaceAlt,
-                  fitInsideHorizontally: true,
-                  getTooltipItems: (spots) => spots
-                      .map(
-                        (spot) => LineTooltipItem(
-                          '${spot.barIndex == 0 ? 'Siklus ini' : 'Siklus lalu'}\n${formatRupiah(spot.y)}',
-                          const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 26,
+                      interval: interval,
+                      getTitlesWidget: (value, _) => Padding(
+                        padding: const EdgeInsets.only(top: 7),
+                        child: Text(
+                          'H${value.round()}',
+                          style: const TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 10,
                           ),
                         ),
-                      )
-                      .toList(),
-                ),
-              ),
-              lineBarsData: [
-                LineChartBarData(
-                  spots: currentSpots,
-                  isCurved: true,
-                  curveSmoothness: 0.25,
-                  color: AppColors.primary,
-                  barWidth: 3,
-                  dotData: const FlDotData(show: false),
-                  belowBarData: BarAreaData(
-                    show: true,
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        AppColors.primary.withValues(alpha: 0.18),
-                        AppColors.primary.withValues(alpha: 0.01),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-                LineChartBarData(
-                  spots: previousSpots,
-                  isCurved: true,
-                  curveSmoothness: 0.25,
-                  color: const Color(0xFFB9C4BF),
-                  barWidth: 2,
-                  dashArray: [7, 5],
-                  dotData: const FlDotData(show: false),
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => AppColors.surfaceAlt,
+                    fitInsideHorizontally: true,
+                    getTooltipItems: (spots) => spots
+                        .map(
+                          (spot) => LineTooltipItem(
+                            '${spot.barIndex == 0 ? 'Siklus ini' : 'Siklus lalu'}\n${formatRupiah(spot.y)}',
+                            const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
                 ),
-              ],
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: currentSpots,
+                    isCurved: true,
+                    curveSmoothness: 0.25,
+                    color: AppColors.primary,
+                    barWidth: 3,
+                    dotData: const FlDotData(show: false),
+                    belowBarData: BarAreaData(
+                      show: true,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.primary.withValues(alpha: 0.18),
+                          AppColors.primary.withValues(alpha: 0.01),
+                        ],
+                      ),
+                    ),
+                  ),
+                  LineChartBarData(
+                    spots: previousSpots,
+                    isCurved: true,
+                    curveSmoothness: 0.25,
+                    color: const Color(0xFFB9C4BF),
+                    barWidth: 2,
+                    dashArray: [7, 5],
+                    dotData: const FlDotData(show: false),
+                  ),
+                ],
+              ),
+              duration: const Duration(milliseconds: 240),
             ),
-            duration: const Duration(milliseconds: 240),
           ),
         ),
       ],
@@ -205,106 +207,108 @@ class MonthlyCashFlowChart extends StatelessWidget {
         const SizedBox(height: 18),
         SizedBox(
           height: 220,
-          child: BarChart(
-            BarChartData(
-              minY: 0,
-              maxY: maxY,
-              alignment: BarChartAlignment.spaceAround,
-              barTouchData: BarTouchData(
-                touchTooltipData: BarTouchTooltipData(
-                  getTooltipColor: (_) => AppColors.surfaceAlt,
-                  getTooltipItem: (group, groupIndex, rod, rodIndex) =>
-                      BarTooltipItem(
-                        '${rodIndex == 0 ? 'Masuk' : 'Keluar'}\n${formatRupiah(rod.toY)}',
-                        const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                ),
-              ),
-              gridData: FlGridData(
-                drawVerticalLine: false,
-                horizontalInterval: maxY / 4,
-                getDrawingHorizontalLine: (_) => const FlLine(
-                  color: AppColors.border,
-                  strokeWidth: 1,
-                  dashArray: [4, 5],
-                ),
-              ),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 42,
-                    interval: maxY / 4,
-                    getTitlesWidget: (value, _) => Text(
-                      formatCompactRupiah(value),
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 28,
-                    getTitlesWidget: (value, _) {
-                      final index = value.toInt();
-                      if (index < 0 || index >= data.length) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 7),
-                        child: Text(
-                          formatShortMonth(data[index].month),
-                          style: const TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 10,
+          child: RepaintBoundary(
+            child: BarChart(
+              BarChartData(
+                minY: 0,
+                maxY: maxY,
+                alignment: BarChartAlignment.spaceAround,
+                barTouchData: BarTouchData(
+                  touchTooltipData: BarTouchTooltipData(
+                    getTooltipColor: (_) => AppColors.surfaceAlt,
+                    getTooltipItem: (group, groupIndex, rod, rodIndex) =>
+                        BarTooltipItem(
+                          '${rodIndex == 0 ? 'Masuk' : 'Keluar'}\n${formatRupiah(rod.toY)}',
+                          const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      );
-                    },
                   ),
                 ),
+                gridData: FlGridData(
+                  drawVerticalLine: false,
+                  horizontalInterval: maxY / 4,
+                  getDrawingHorizontalLine: (_) => const FlLine(
+                    color: AppColors.border,
+                    strokeWidth: 1,
+                    dashArray: [4, 5],
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 42,
+                      interval: maxY / 4,
+                      getTitlesWidget: (value, _) => Text(
+                        formatCompactRupiah(value),
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 28,
+                      getTitlesWidget: (value, _) {
+                        final index = value.toInt();
+                        if (index < 0 || index >= data.length) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 7),
+                          child: Text(
+                            formatShortMonth(data[index].month),
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                barGroups: List.generate(data.length, (index) {
+                  final item = data[index];
+                  return BarChartGroupData(
+                    x: index,
+                    barsSpace: 3,
+                    barRods: [
+                      BarChartRodData(
+                        toY: item.income,
+                        color: AppColors.income,
+                        width: 8,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(4),
+                        ),
+                      ),
+                      BarChartRodData(
+                        toY: item.expense,
+                        color: AppColors.expense,
+                        width: 8,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(4),
+                        ),
+                      ),
+                    ],
+                  );
+                }),
               ),
-              barGroups: List.generate(data.length, (index) {
-                final item = data[index];
-                return BarChartGroupData(
-                  x: index,
-                  barsSpace: 3,
-                  barRods: [
-                    BarChartRodData(
-                      toY: item.income,
-                      color: AppColors.income,
-                      width: 8,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(4),
-                      ),
-                    ),
-                    BarChartRodData(
-                      toY: item.expense,
-                      color: AppColors.expense,
-                      width: 8,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(4),
-                      ),
-                    ),
-                  ],
-                );
-              }),
+              duration: const Duration(milliseconds: 240),
             ),
-            duration: const Duration(milliseconds: 240),
           ),
         ),
       ],
@@ -345,26 +349,28 @@ class CategoryDonutChart extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          PieChart(
-            PieChartData(
-              centerSpaceRadius: 61,
-              sectionsSpace: 3,
-              startDegreeOffset: -90,
-              sections: entries.map((entry) {
-                final category = categoryMap[entry.key];
-                return PieChartSectionData(
-                  value: entry.value,
-                  color: category?.color ?? AppColors.muted,
-                  radius: 34,
-                  showTitle: false,
-                  borderSide: const BorderSide(
-                    color: AppColors.surface,
-                    width: 1,
-                  ),
-                );
-              }).toList(),
+          RepaintBoundary(
+            child: PieChart(
+              PieChartData(
+                centerSpaceRadius: 61,
+                sectionsSpace: 3,
+                startDegreeOffset: -90,
+                sections: entries.map((entry) {
+                  final category = categoryMap[entry.key];
+                  return PieChartSectionData(
+                    value: entry.value,
+                    color: category?.color ?? AppColors.muted,
+                    radius: 34,
+                    showTitle: false,
+                    borderSide: const BorderSide(
+                      color: AppColors.surface,
+                      width: 1,
+                    ),
+                  );
+                }).toList(),
+              ),
+              duration: const Duration(milliseconds: 240),
             ),
-            duration: const Duration(milliseconds: 240),
           ),
           Column(
             mainAxisSize: MainAxisSize.min,
@@ -420,29 +426,36 @@ class CategoryBreakdownDonutChart extends StatelessWidget {
       ..sort((a, b) => b.value.compareTo(a.value));
     return SizedBox(
       height: 270,
-      child: PieChart(
-        PieChartData(
-          centerSpaceRadius: 58,
-          sectionsSpace: 2,
-          startDegreeOffset: -90,
-          sections: entries.map((entry) {
-            final percentage = entry.value / total * 100;
-            return PieChartSectionData(
-              value: entry.value,
-              color: categoryMap[entry.key]?.color ?? AppColors.muted,
-              radius: 42,
-              title: percentage >= 3 ? '${percentage.toStringAsFixed(0)}%' : '',
-              titlePositionPercentageOffset: 1.65,
-              titleStyle: const TextStyle(
-                color: AppColors.muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-              borderSide: const BorderSide(color: AppColors.surface, width: 1),
-            );
-          }).toList(),
+      child: RepaintBoundary(
+        child: PieChart(
+          PieChartData(
+            centerSpaceRadius: 58,
+            sectionsSpace: 2,
+            startDegreeOffset: -90,
+            sections: entries.map((entry) {
+              final percentage = entry.value / total * 100;
+              return PieChartSectionData(
+                value: entry.value,
+                color: categoryMap[entry.key]?.color ?? AppColors.muted,
+                radius: 42,
+                title: percentage >= 3
+                    ? '${percentage.toStringAsFixed(0)}%'
+                    : '',
+                titlePositionPercentageOffset: 1.65,
+                titleStyle: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+                borderSide: const BorderSide(
+                  color: AppColors.surface,
+                  width: 1,
+                ),
+              );
+            }).toList(),
+          ),
+          duration: const Duration(milliseconds: 240),
         ),
-        duration: const Duration(milliseconds: 240),
       ),
     );
   }

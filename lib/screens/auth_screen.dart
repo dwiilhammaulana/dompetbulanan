@@ -109,7 +109,7 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'Masuk atau buat akun untuk menyimpan transaksi dengan aman dan membukanya kembali di perangkat lain.',
+                  'Masuk atau buat akun untuk menyimpan transaksi dengan aman. Setelah login pertama, aplikasi tetap dapat dibuka tanpa internet.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted, height: 1.5),
                 ),
@@ -152,7 +152,7 @@ class _GoogleAuthScreenState extends State<GoogleAuthScreen> {
                 ],
                 const SizedBox(height: 20),
                 const Text(
-                  'Akun Google baru akan didaftarkan otomatis. Akun yang sudah ada akan langsung masuk.',
+                  'Perubahan saat offline disimpan di ponsel dan dikirim otomatis ketika internet kembali.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.muted, fontSize: 11),
                 ),

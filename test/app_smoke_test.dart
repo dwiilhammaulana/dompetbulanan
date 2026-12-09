@@ -1,25 +1,28 @@
 import 'package:dompet_bulanan/app.dart';
 import 'package:dompet_bulanan/models/custody_models.dart';
 import 'package:dompet_bulanan/models/finance_models.dart';
+import 'package:dompet_bulanan/models/gold_models.dart';
 import 'package:dompet_bulanan/repositories/custody_repository.dart';
 import 'package:dompet_bulanan/repositories/finance_repository.dart';
+import 'package:dompet_bulanan/repositories/gold_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('langsung membuka beranda tanpa login', (tester) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
-    tester.view.padding = FakeViewPadding(
+    tester.view.viewPadding = FakeViewPadding(
       bottom: 20 * tester.view.devicePixelRatio,
     );
     addTearDown(() async {
-      tester.view.resetPadding();
+      tester.view.resetViewPadding();
       await tester.binding.setSurfaceSize(null);
     });
     await tester.pumpWidget(
       DompetBulananApp(
         repository: _FakeFinanceRepository(),
         custodyRepository: _FakeCustodyRepository(),
+        goldRepository: _FakeGoldRepository(),
       ),
     );
     await tester.pump();
@@ -66,8 +69,56 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Simpan'));
     await tester.pumpAndSettle();
     expect(find.text('Budi'), findsOneWidget);
+    await tester.tap(find.text('Budi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Uang masuk'));
+    await tester.pumpAndSettle();
+    final amountField = find.byType(TextFormField).first;
+    expect(tester.widget<TextFormField>(amountField).controller!.text, '0');
+    await tester.enterText(amountField, '1000000');
+    await tester.pump();
+    expect(
+      tester.widget<TextFormField>(amountField).controller!.text,
+      '1.000.000',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rp 1.000.000'), findsOneWidget);
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Tabungan emas'),
+      220,
+      scrollable: find.descendant(
+        of: find.byKey(const PageStorageKey('settings-scroll')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.text('Tabungan emas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total modal emas'), findsOneWidget);
+    expect(find.text('Belum ada tabungan emas'), findsOneWidget);
+    await tester.tap(
+      find.widgetWithText(FilledButton, 'Tambah pembelian emas'),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('gold-weight-field')), '2');
+    await tester.enterText(
+      find.byKey(const Key('gold-price-field')),
+      '2500000',
+    );
+    await tester.pump();
+    expect(find.text('Rp 1.250.000 / gram'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Simpan pembelian'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rp 2.500.000'), findsWidgets);
+    expect(find.text('Antam · 2 gram'), findsOneWidget);
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+
     await tester.scrollUntilVisible(
       find.text('Kelola'),
       300,
@@ -166,6 +217,29 @@ class _FakeCustodyRepository implements CustodyRepository {
   @override
   Future<void> deleteEntry(String entryId) async {
     _entries.removeWhere((item) => item.id == entryId);
+  }
+}
+
+class _FakeGoldRepository implements GoldRepository {
+  final _purchases = <GoldPurchase>[];
+
+  @override
+  Future<List<GoldPurchase>> loadPurchases() async => [..._purchases];
+
+  @override
+  Future<void> addPurchase(GoldPurchase purchase) async {
+    _purchases.add(purchase);
+  }
+
+  @override
+  Future<void> updatePurchase(GoldPurchase purchase) async {
+    final index = _purchases.indexWhere((item) => item.id == purchase.id);
+    _purchases[index] = purchase;
+  }
+
+  @override
+  Future<void> deletePurchase(String purchaseId) async {
+    _purchases.removeWhere((item) => item.id == purchaseId);
   }
 }
 
